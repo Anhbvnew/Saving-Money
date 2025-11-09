@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Spending - 7 Days</title>
+<style>
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #d1e9ff, #fdfbfb);
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        animation: fadeIn 1s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    #gameBox {
+        background: #fff;
+        padding: 60px;
+        border-radius: 30px;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+        width: 900px;
+        max-width: 95%;
+        text-align: center;
+    }
+    #scoreBox, #moodBox, #dayBox { font-size: 20px; margin-bottom: 15px; color: #444; }
+    button { padding: 16px 28px; margin: 10px 0; border: none; background: #3498db; color: white; border-radius: 18px; cursor: pointer; transition: 0.2s; font-size: 18px; }
+    button:hover { background: #217dbb; transform: scale(1.05); }
+    #choices button { display: block; width: 100%; margin-top: 12px; }
+    #eventText { animation: fadeIn 0.8s; font-weight: bold; font-size: 22px; margin-bottom: 20px; }
+    .mood-bar { width: 100%; background-color: #ddd; border-radius: 12px; overflow: hidden; height: 26px; margin-bottom: 25px; }
+    .mood-fill { height: 100%; width: 100%; background-color: #4CAF50; transition: width 0.5s; }
+</style>
+</head>
+<body>
+<div id="gameBox">
+    <h2>Smart Spending - 7 Days</h2>
+    <p id="dayBox">Day: <b id="day">1</b> / 7</p>
+    <p>Current Money: <b id="money">2000000</b> đ</p>
+    <p id="scoreBox">Saving Points: <b id="score">0</b></p>
+    <p id="moodBox">Mood:</p>
+    <div class="mood-bar"><div class="mood-fill" id="moodFill"></div></div>
+
+    <div id="eventBox">
+        <p id="eventText">Press "Start Day" to play!</p>
+    </div>
+
+    <div id="choices"></div>
+    <br>
+    <button id="nextEventBtn" onclick="startDay()">Start Day</button>
+</div>
+
+<script>
+let money = 2000000;
+let score = 0;
+let mood = 100;
+let day = 1;
+let eventsToday = 0;
+const maxDays = 7;
+const eventsPerDay = 3;
+const scoreThreshold = 5;
+
+const dailyEvents = [
+    // Day 1
+    [
+        { text: "You feel hungry, what will you do?", options: [
+            { text: "Eat out (50k)", cost: 50000, scoreChange: -1, mood: 0 },
+            { text: "Cook at home (20k)", cost: 20000, scoreChange: +1, mood: -10 }
+        ]},
+        { text: "Your motorbike breaks down, you need to go to school:", options: [
+            { text: "Repair the bike (200k)", cost: 200000, scoreChange: -2, mood: +5 },
+            { text: "Walk the bike, arrive late", cost: 0, scoreChange: +2, mood: -10 }
+        ]},
+        { text: "Buy study materials:", options: [
+            { text: "Buy the book (100k)", cost: 100000, scoreChange: -1, mood: +2 },
+            { text: "Don’t buy it, study slower", cost: 0, scoreChange: +2, mood: -20 }
+        ]}
+    ],
+
+    // Day 2
+    [
+        { text: "You want coffee, what will you do?", options: [
+            { text: "Buy coffee (60k)", cost: 60000, scoreChange: -1, mood: +3 },
+            { text: "Drink free water", cost: 0, scoreChange: +1, mood: -10 }
+        ]},
+        { text: "Buy groceries:", options: [
+            { text: "Buy everything (300k)", cost: 300000, scoreChange: -2, mood: +5 },
+            { text: "Buy less, lack food", cost: 100000, scoreChange: +1, mood: -50 }
+        ]},
+        { text: "Buy new clothes:", options: [
+            { text: "Buy (500k)", cost: 500000, scoreChange: -2, mood: +5 },
+            { text: "Skip to save money", cost: 0, scoreChange: +2, mood: -20 }
+        ]}
+    ],
+
+    // Day 3
+    [
+        { text: "Attend a workshop:", options: [
+            { text: "Register (200k)", cost: 200000, scoreChange: -1, mood: +4 },
+            { text: "Don't attend", cost: 0, scoreChange: +1, mood: -20 }
+        ]},
+        { text: "Take a skill class:", options: [
+            { text: "Register (150k)", cost: 150000, scoreChange: -1, mood: +3 },
+            { text: "Don't register", cost: 0, scoreChange: +1, mood: -10 }
+        ]},
+        { text: "Buy school supplies:", options: [
+            { text: "Buy (100k)", cost: 100000, scoreChange: -1, mood: +2 },
+            { text: "Don't buy, study slower", cost: 0, scoreChange: +2, mood: -20 }
+        ]}
+    ],
+
+    // Day 4
+    [
+        { text: "Your motorbike runs out of fuel:", options: [
+            { text: "Fill up (50k)", cost: 50000, scoreChange: -1, mood: +3 },
+            { text: "Walk and arrive late", cost: 0, scoreChange: +2, mood: -50 }
+        ]},
+        { text: "Buy snacks:", options: [
+            { text: "Buy (40k)", cost: 40000, scoreChange: -1, mood: +2 },
+            { text: "Don't buy", cost: 0, scoreChange: +1, mood: -10 }
+        ]},
+        { text: "Buy reference book:", options: [
+            { text: "Buy (150k)", cost: 150000, scoreChange: -1, mood: +3 },
+            { text: "Don't buy", cost: 0, scoreChange: +2, mood: -10 }
+        ]}
+    ],
+
+    // Day 5
+    [
+        { text: "You need a taxi ticket:", options: [
+            { text: "Buy (20k)", cost: 20000, scoreChange: -1, mood: +2 },
+            { text: "Walk and arrive late", cost: 0, scoreChange: +2, mood: -30 }
+        ]},
+        { text: "Weekend grocery shopping:", options: [
+            { text: "Buy everything (250k)", cost: 250000, scoreChange: -2, mood: +4 },
+            { text: "Buy less, lack food", cost: 100000, scoreChange: +1, mood: -40 }
+        ]},
+        { text: "Buy study tools:", options: [
+            { text: "Buy (120k)", cost: 120000, scoreChange: -1, mood: +3 },
+            { text: "Don't buy", cost: 0, scoreChange: +2, mood: -10 }
+        ]}
+    ],
+
+    // Day 6
+    [
+        { text: "Buy movie ticket:", options: [
+            { text: "Buy (100k)", cost: 100000, scoreChange: -1, mood: +4 },
+            { text: "Watch at home for free", cost: 0, scoreChange: +2, mood: -10 }
+        ]},
+        { text: "Breakfast:", options: [
+            { text: "Eat outside (40k)", cost: 40000, scoreChange: -1, mood: +2 },
+            { text: "Eat at home", cost: 0, scoreChange: +2, mood: 0 }
+        ]},
+        { text: "Buy a small toy:", options: [
+            { text: "Buy (80k)", cost: 80000, scoreChange: -1, mood: +3 },
+            { text: "Don't buy", cost: 0, scoreChange: +2, mood: -10 }
+        ]}
+    ],
+
+    // Day 7
+    [
+        { text: "Take a short trip:", options: [
+            { text: "Spend (500k)", cost: 500000, scoreChange: -2, mood: +6 },
+            { text: "Stay home", cost: 0, scoreChange: +2, mood: -10 }
+        ]},
+        { text: "Buy gifts for friends:", options: [
+            { text: "Spend (200k)", cost: 200000, scoreChange: -1, mood: +4 },
+            { text: "Don't buy", cost: 0, scoreChange: +1, mood: -10 }
+        ]},
+        { text: "Buy iPhone 17 Pro Max:", options: [
+            { text: "Buy (38,000,000đ)", cost: 38000000, scoreChange: -1, mood: +100 },
+            { text: "Don't buy", cost: 0, scoreChange: +2, mood: -10 }
+        ]}
+    ]
+];
+
+function animateEvent() {
+    const box = document.getElementById("eventText");
+    box.style.opacity = 0;
+    setTimeout(() => { box.style.opacity = 1; }, 100);
+}
+
+function startDay() {
+    eventsToday = 0;
+    document.getElementById("nextEventBtn").style.display = 'none';
+    showEvent();
+}
+
+function showEvent() {
+    if (eventsToday >= eventsPerDay) {
+        showEndOfDayUI();
+        return;
+    }
+
+    const event = dailyEvents[day-1][eventsToday];
+    document.getElementById("eventText").innerText = event.text;
+    animateEvent();
+
+    const choicesDiv = document.getElementById("choices");
+    choicesDiv.innerHTML = "";
+
+    event.options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.innerText = opt.text;
+        btn.onclick = () => chooseOption(opt);
+        choicesDiv.appendChild(btn);
+    });
+}
+
+function chooseOption(option) {
+    money -= option.cost;
+    if (money < 0) money = money;
+
+    if (option.cost > 0) score -= Math.ceil(option.cost / 100000);
+
+    score += option.scoreChange;
+    if (score < 0) score = 0;
+
+    mood += option.mood;
+    if (mood > 100) mood = 100;
+    if (mood < 0) mood = 0;
+    document.getElementById("moodFill").style.width = mood + '%';
+
+    document.getElementById("money").innerText = money.toLocaleString();
+    document.getElementById("score").innerText = score;
+
+    eventsToday++;
+    showEvent();
+}
+
+function showEndOfDayUI() {
+    const gameBox = document.getElementById("gameBox");
+    gameBox.innerHTML = `<h2>End of Day ${day}!</h2>
+                         <p>Current Money: ${money.toLocaleString()} đ</p>
+                         <p>Saving Points: ${score}</p>
+                         <p>Mood: ${mood}</p>
+                         <button onclick='nextDay()'>Start Next Day</button>`;
+}
+
+function nextDay() {
+    day++;
+    if(day > maxDays){ showFinalScreen(); return; }
+    const gameBox = document.getElementById("gameBox");
+    gameBox.innerHTML = `<h2>Smart Spending - Day ${day}</h2>
+                         <p id="dayBox">Day: <b id="day">${day}</b> / 7</p>
+                         <p>Current Money: <b id="money">${money.toLocaleString()}</b> đ</p>
+                         <p id="scoreBox">Saving Points: <b id="score">${score}</b></p>
+                         <p id="moodBox">Mood:</p>
+                         <div class="mood-bar"><div class="mood-fill" id="moodFill" style="width:${mood}%"></div></div>
+                         <div id="eventBox"><p id="eventText">Press "Start Day" to play!</p></div>
+                         <div id="choices"></div>
+                         <br>
+                         <button id="nextEventBtn" onclick="startDay()">Start Day</button>`;
+}
+
+function showFinalScreen() {
+    const gameBox = document.getElementById("gameBox");
+    gameBox.innerHTML = `<h2>Game Over!</h2>
+                         <p>Money Left: ${money.toLocaleString()} đ</p>
+                         <p>Saving Points: ${score}</p>
+                         <p>Mood: ${mood}</p>
+                         <p>${score >= scoreThreshold ? 'You managed your spending well!' : 'Your spending habits need improvement!'}</p>
+                         <button onclick='restartGame()'>Try Again</button>`;
+}
+
+function restartGame() { location.reload(); }
+</script>
+</body>
+</html>
